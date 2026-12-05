@@ -11,7 +11,6 @@ import '../services/supabase_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/sleep_calculator.dart';
 import '../widgets/custom_button.dart';
-import '../widgets/schedule_card.dart';
 import '../widgets/sleep_status_card.dart';
 import '../widgets/sleep_visuals.dart';
 import 'ai_chat_page.dart';
@@ -28,6 +27,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Timer? _timer;
   Timer? _funFactTimer;
   Timer? _clockTimer;
+  // Kept for the active-session timer used by the wake-up flow.
+  // ignore: unused_field
   Duration _elapsed = Duration.zero;
   String _userName = '';
   DateTime _now = DateTime.now();
@@ -343,8 +344,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor =
         isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
-    final primaryColor =
-        isDark ? AppColors.primaryDark : AppColors.primaryLight;
     final textColor = isDark ? AppColors.textDark : AppColors.textLight;
     final secondaryColor =
         isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
@@ -370,12 +369,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                 ),
               SafeArea(
-                child: SingleChildScrollView(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 16,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth >= 760
+                                ? 760
+                                : double.infinity,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                       // ── Header ────────────────────────────────────────
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -385,7 +395,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Welcome to',
+                                  'Halo,',
                                   style: TextStyle(
                                     color: secondaryColor,
                                     fontSize: 13,
@@ -416,20 +426,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             onPressed: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
-                                  builder: (_) => const AiChatPage(),
-                                ),
-                              );
-                            },
-                            icon: Icon(
-                              Icons.smart_toy_outlined,
-                              color: textColor,
-                              size: 26,
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
                                   builder: (_) => const NotificationsPage(),
                                 ),
                               );
@@ -448,84 +444,46 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         isDark: isDark,
                         awake: !isSleeping && lastRecord != null,
                       ),
-                      const SizedBox(height: 10),
-
-                      // ── Status Tidur ──────────────────────────────────
-                      if (lastRecord != null)
-                        SleepStatusCard(
-                          status: lastRecord.status,
-                          message: SleepCalculator.getSleepMessage(
-                            lastRecord.status,
-                          ),
-                          isDark: isDark,
-                        )
-                      else
-                        SleepStatusCard(
-                          status: 'Excellent Sleep',
-                          message:
-                              'Tidurmu cukup nyenyak!\nPertahankan pola tidur yang baik.',
-                          isDark: isDark,
-                        ),
                       const SizedBox(height: 14),
 
-                      // ── Jadwal Tidur ──────────────────────────────────
-                      ScheduleCard(
-                        sleepTime: schedule.targetSleepTime,
-                        wakeTime: schedule.targetWakeTime,
+                      _MinaAiHighlight(
                         isDark: isDark,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AiChatPage(),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 14),
 
-                      // ── Sedang Tidur / Start Sleep ────────────────────
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeOutCubic,
-                        alignment: Alignment.topCenter,
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 350),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: (child, animation) =>
-                              FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: Tween<Offset>(
-                                begin: const Offset(0, 0.04),
-                                end: Offset.zero,
-                              ).animate(animation),
-                              child: child,
-                            ),
-                          ),
-                          child: isSleeping
-                              ? _SleepingCard(
-                                  key: const ValueKey('sleeping'),
-                                  elapsed: _elapsed,
-                                  sleepStart: provider.sleepStart!,
-                                  isDark: isDark,
-                                  isLoading: _isWakingUp,
-                                  onWakeUp: () => _onWakeUp(provider),
-                                )
-                              : _StartSleepCard(
-                                  key: const ValueKey('start'),
-                                  targetSleepTime: schedule.targetSleepTime,
-                                  now: _now,
-                                  isDark: isDark,
-                                  onStartSleep: () => _onStartSleep(provider),
-                                ),
-                        ),
+                      _HomeSleepControlCard(
+                        isDark: isDark,
+                        now: _now,
+                        sleepTime: schedule.targetSleepTime,
+                        wakeTime: schedule.targetWakeTime,
+                        isSleeping: isSleeping,
+                        isLoading: _isWakingUp,
+                        onStartSleep: () => _onStartSleep(provider),
+                        onWakeUp: () => _onWakeUp(provider),
                       ),
                       const SizedBox(height: 14),
 
                       _FunFactHighlight(
                         fact: _funFacts[_funFactIndex],
                         isDark: isDark,
-                        primaryColor: primaryColor,
+                        primaryColor: isDark
+                            ? AppColors.primaryDark
+                            : AppColors.primaryLight,
                         textColor: textColor,
                         secondaryColor: secondaryColor,
                       ),
                       const SizedBox(height: 20),
-                    ],
-                  ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -538,6 +496,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
 // ── Sub-widgets ──────────────────────────────────────────────────────────────
 
+// ignore: unused_element
 class _LiveClockPill extends StatelessWidget {
   final DateTime now;
   final bool isDark;
@@ -554,7 +513,7 @@ class _LiveClockPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
         color: isDark
             ? AppColors.surfaceDark.withOpacity(.82)
@@ -572,7 +531,7 @@ class _LiveClockPill extends StatelessWidget {
             DateFormat('HH:mm').format(now),
             style: TextStyle(
               color: textColor,
-              fontSize: 16,
+              fontSize: 24,
               fontWeight: FontWeight.w800,
               height: 1,
             ),
@@ -593,6 +552,711 @@ class _LiveClockPill extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
+class _DailySleepCard extends StatelessWidget {
+  final bool isDark;
+  final bool isSleeping;
+  final Duration elapsed;
+  final SleepRecord? lastRecord;
+  final bool isDemo;
+  final VoidCallback onStartSleep;
+  final VoidCallback onWakeUp;
+  final VoidCallback onSeeReport;
+  final bool isWakingUp;
+
+  const _DailySleepCard({
+    required this.isDark,
+    required this.isSleeping,
+    required this.elapsed,
+    required this.lastRecord,
+    required this.isDemo,
+    required this.onStartSleep,
+    required this.onWakeUp,
+    required this.onSeeReport,
+    required this.isWakingUp,
+  });
+
+  String _compactDuration(int minutes) {
+    if (minutes <= 0) return '--';
+    final hours = minutes ~/ 60;
+    final remainder = minutes % 60;
+    if (hours == 0) return '${remainder}m';
+    if (remainder == 0) return '${hours}h';
+    return '${hours}h ${remainder}m';
+  }
+
+  String _qualityLabel() {
+    if (isSleeping) return 'In progress';
+    switch (lastRecord?.status) {
+      case 'Excellent Sleep':
+        return 'Excellent';
+      case 'Over Sleep':
+        return 'Long sleep';
+      case 'Bad Sleep':
+        return 'Needs rest';
+      default:
+        return '--';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final background = isDark ? AppColors.cardDark : AppColors.inkLight;
+    final muted = isDark
+        ? AppColors.textSecondaryDark
+        : Colors.white.withOpacity(.68);
+    final accent = isDark ? AppColors.primaryDark : AppColors.accentSoftLight;
+    final durationMinutes = isSleeping ? elapsed.inMinutes : (lastRecord?.durationMinutes ?? 0);
+    final progress = (durationMinutes / (8 * 60)).clamp(0.0, 1.0);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: isDark ? AppColors.dividerDark : Colors.white.withOpacity(.08),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? .22 : .14),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isSleeping ? 'Tidur malam' : 'Tidur hari ini',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Text(
+                isDemo ? 'PREVIEW' : (isSleeping ? 'LIVE' : 'RECENT'),
+                style: TextStyle(
+                  color: accent,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: .6,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: 150,
+            height: 150,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox.expand(
+                  child: CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 10,
+                    backgroundColor: Colors.white.withOpacity(.08),
+                    valueColor: AlwaysStoppedAnimation<Color>(accent),
+                  ),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _compactDuration(durationMinutes),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 27,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'DURASI',
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: .7,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _DailyMetric(
+                  label: 'Durasi',
+                  value: _compactDuration(durationMinutes),
+                  color: accent,
+                  muted: muted,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _DailyMetric(
+                  label: 'Kualitas',
+                  value: _qualityLabel(),
+                  color: const Color(0xFF7EE2BE),
+                  muted: muted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Aktivitas terbaru',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      lastRecord == null
+                          ? 'Belum ada sesi tidur'
+                          : '${DateFormat('d MMM · HH:mm', 'id_ID').format(lastRecord!.date)} · ${lastRecord!.status}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: muted, fontSize: 10.5),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: onSeeReport,
+                child: Text(
+                  'Lihat',
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          CustomButton(
+            label: isSleeping
+                ? (isWakingUp ? 'Memproses...' : 'Wake Up')
+                : 'Mulai tidur',
+            icon: isSleeping ? Icons.wb_sunny_outlined : Icons.play_arrow_rounded,
+            onPressed: isSleeping ? onWakeUp : onStartSleep,
+            isLoading: isWakingUp,
+            backgroundColor: accent,
+            textColor: AppColors.inkDark,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DailyMetric extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+  final Color muted;
+
+  const _DailyMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.muted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(.06),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(color: muted, fontSize: 9)),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ignore: unused_element
+class _HomeHighlightCard extends StatelessWidget {
+  final bool isDark;
+  final _FunFactData fact;
+  final String sleepTime;
+  final String wakeTime;
+  final VoidCallback onAskMina;
+
+  const _HomeHighlightCard({
+    required this.isDark,
+    required this.fact,
+    required this.sleepTime,
+    required this.wakeTime,
+    required this.onAskMina,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final background = isDark ? AppColors.cardDark : AppColors.inkLight;
+    final muted = isDark
+        ? AppColors.textSecondaryDark
+        : Colors.white.withOpacity(.68);
+    final accent = isDark ? AppColors.primaryDark : AppColors.accentSoftLight;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 15),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? AppColors.dividerDark : Colors.white.withOpacity(.08),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? .22 : .14),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Ringkasan',
+                  style: TextStyle(
+                    color: muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .4,
+                  ),
+                ),
+              ),
+              Icon(Icons.auto_awesome_rounded, color: accent, size: 16),
+            ],
+          ),
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: onAskMina,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: accent.withOpacity(.16),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      color: accent,
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Ask Mina AI',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Tanya Mina tentang tidur.',
+                          style: TextStyle(color: muted, fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.arrow_forward_ios_rounded, color: accent, size: 15),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Divider(color: Colors.white.withOpacity(.10), height: 1),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(fact.icon, color: accent, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Fun fact · ${fact.titlePrefix}',
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      fact.title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      fact.highlight,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: muted, fontSize: 11, height: 1.3),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Divider(color: Colors.white.withOpacity(.10), height: 1),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _HighlightScheduleValue(
+                  icon: Icons.nightlight_round,
+                  label: 'Tidur',
+                  value: sleepTime,
+                  color: const Color(0xFFB8BFFF),
+                  muted: muted,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 30,
+                color: Colors.white.withOpacity(.10),
+              ),
+              Expanded(
+                child: _HighlightScheduleValue(
+                  icon: Icons.wb_sunny_outlined,
+                  label: 'Bangun',
+                  value: wakeTime,
+                  color: const Color(0xFFFFC477),
+                  muted: muted,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HighlightScheduleValue extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+  final Color muted;
+
+  const _HighlightScheduleValue({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.muted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, color: color, size: 18),
+        const SizedBox(width: 8),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(color: muted, fontSize: 10)),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: TextStyle(
+                color: color,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// ignore: unused_element
+class _HomeSleepControlCard extends StatelessWidget {
+  final bool isDark;
+  final DateTime now;
+  final String sleepTime;
+  final String wakeTime;
+  final bool isSleeping;
+  final bool isLoading;
+  final VoidCallback onStartSleep;
+  final VoidCallback onWakeUp;
+
+  const _HomeSleepControlCard({
+    required this.isDark,
+    required this.now,
+    required this.sleepTime,
+    required this.wakeTime,
+    required this.isSleeping,
+    required this.isLoading,
+    required this.onStartSleep,
+    required this.onWakeUp,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final background = isDark ? AppColors.cardDark : AppColors.cardLight;
+    final textColor = isDark ? AppColors.textDark : AppColors.textLight;
+    final muted = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondaryLight;
+    final accent = isDark ? AppColors.primaryDark : AppColors.primaryLight;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? AppColors.dividerDark : Colors.white.withOpacity(.08),
+        ),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isSleeping ? 'Sedang tidur' : 'Jadwal tidur',
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _ScheduleValue(
+                  label: 'Tidur',
+                  value: sleepTime,
+                  icon: Icons.nightlight_round,
+                  color: const Color(0xFFB8BFFF),
+                  muted: muted,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 32,
+                color: isDark
+                    ? AppColors.dividerDark
+                    : AppColors.dividerLight.withOpacity(.8),
+              ),
+              Expanded(
+                child: _ScheduleValue(
+                  label: 'Bangun',
+                  value: wakeTime,
+                  icon: Icons.wb_sunny_outlined,
+                  color: const Color(0xFFFFC477),
+                  muted: muted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          CustomButton(
+            label: isSleeping
+                ? (isLoading ? 'Memproses...' : 'Bangun')
+                : 'Mulai tidur',
+            icon: isSleeping ? Icons.wb_sunny_outlined : Icons.play_arrow_rounded,
+            onPressed: isSleeping ? onWakeUp : onStartSleep,
+            isLoading: isLoading,
+            backgroundColor: accent,
+            textColor: AppColors.inkDark,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScheduleValue extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final Color muted;
+
+  const _ScheduleValue({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+    required this.muted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, color: color, size: 22),
+        const SizedBox(width: 8),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(color: muted, fontSize: 11.5)),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: TextStyle(
+                color: color,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// ignore: unused_element
+class _MinaAiHighlight extends StatelessWidget {
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _MinaAiHighlight({required this.isDark, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final background = isDark ? AppColors.cardDark : AppColors.cardLight;
+    final textColor = isDark ? AppColors.textDark : AppColors.textLight;
+    final muted = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondaryLight;
+
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryDark.withOpacity(.18),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: AppColors.primaryDark,
+                  size: 23,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Ask Mina AI',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Tanya apa saja tentang tidurmu.',
+                      style: TextStyle(color: muted, fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                color: AppColors.primaryDark.withOpacity(.9),
+                size: 16,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ignore: unused_element
 class _StartSleepCard extends StatelessWidget {
   final String targetSleepTime;
   final DateTime now;
@@ -600,7 +1264,6 @@ class _StartSleepCard extends StatelessWidget {
   final VoidCallback onStartSleep;
 
   const _StartSleepCard({
-    super.key,
     required this.targetSleepTime,
     required this.now,
     required this.isDark,
@@ -751,6 +1414,7 @@ class _FunFactData {
   });
 }
 
+// ignore: unused_element
 class _FunFactHighlight extends StatelessWidget {
   final _FunFactData fact;
   final bool isDark;
@@ -769,107 +1433,72 @@ class _FunFactHighlight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cardColor = isDark ? AppColors.cardDark : AppColors.cardLight;
-    final blue = isDark ? const Color(0xFF8DB7FF) : const Color(0xFF075B9D);
-    final accentSoft = primaryColor.withOpacity(isDark ? .16 : .11);
+    final muted = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondaryLight;
 
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 450),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.03),
-            end: Offset.zero,
-          ).animate(animation),
-          child: child,
-        ),
-      ),
+      duration: const Duration(milliseconds: 350),
       child: Container(
         key: ValueKey(fact.title),
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 15),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 15),
         decoration: BoxDecoration(
-          color: cardColor.withOpacity(isDark ? .92 : 1),
+          color: cardColor,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDark ? .22 : .05),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
         ),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: accentSoft,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(fact.icon, color: primaryColor, size: 21),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Fun Fact',
-                        style: TextStyle(
-                          color: primaryColor,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Insight tidur harian',
-                        style: TextStyle(
-                          color: secondaryColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: primaryColor.withOpacity(isDark ? .16 : .10),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(fact.icon, color: primaryColor, size: 20),
             ),
-            const SizedBox(height: 12),
-            RichText(
-              text: TextSpan(
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  height: 1.14,
-                ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextSpan(
-                    text: '${fact.titlePrefix} ',
-                    style: TextStyle(color: blue),
+                  Text(
+                    'Fun fact',
+                    style: TextStyle(
+                      color: primaryColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: .3,
+                    ),
                   ),
-                  TextSpan(text: fact.title),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${fact.titlePrefix} ${fact.title}',
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 15,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    fact.highlight,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: muted,
+                      fontSize: 11.5,
+                      height: 1.35,
+                    ),
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(height: 12),
-            _FunFactVariant(
-              fact: fact,
-              isDark: isDark,
-              primaryColor: primaryColor,
-              textColor: textColor,
-              secondaryColor: secondaryColor,
             ),
           ],
         ),
@@ -878,6 +1507,7 @@ class _FunFactHighlight extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _FunFactVariant extends StatelessWidget {
   final _FunFactData fact;
   final bool isDark;
@@ -1444,6 +2074,7 @@ class _FactBullet extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _HeroImageCard extends StatelessWidget {
   final bool isDark;
   final bool awake;
@@ -1453,10 +2084,10 @@ class _HeroImageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: isDark ? 180 : 132,
+      height: isDark ? 198 : 176,
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(isDark ? .28 : .06),
@@ -1506,6 +2137,7 @@ class _HeroImageCard extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _SleepingCard extends StatelessWidget {
   final Duration elapsed;
   final DateTime sleepStart;
@@ -1514,7 +2146,6 @@ class _SleepingCard extends StatelessWidget {
   final VoidCallback onWakeUp;
 
   const _SleepingCard({
-    super.key,
     required this.elapsed,
     required this.sleepStart,
     required this.isDark,

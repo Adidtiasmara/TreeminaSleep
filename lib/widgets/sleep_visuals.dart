@@ -18,13 +18,13 @@ class NightScape extends StatelessWidget {
           colors: isDark
               ? const [
                   AppColors.nightTop,
-                  Color(0xFF101B3D),
+                  Color(0xFF15194B),
                   AppColors.nightBottom,
                 ]
               : const [
-                  Color(0xFF064B3D),
-                  Color(0xFF0D6B50),
-                  Color(0xFFEFF6EC),
+                  AppColors.inkLight,
+                  Color(0xFF383C91),
+                  Color(0xFF656BD0),
                 ],
         ),
       ),
@@ -79,12 +79,12 @@ class PageBackdrop extends StatelessWidget {
                 colors: isDark
                     ? const [
                         AppColors.backgroundDark,
-                        Color(0xFF101D3D),
+                        Color(0xFF10133B),
                         AppColors.backgroundDark,
                       ]
                     : const [
                         AppColors.backgroundLight,
-                        Color(0xFFFFFEFB),
+                        Color(0xFFD9DAFF),
                         AppColors.backgroundLight,
                       ],
               ),
@@ -101,7 +101,7 @@ class PageBackdrop extends StatelessWidget {
           const Positioned(
             top: -100,
             right: -110,
-            child: _SoftGlow(color: Color(0xFFDDEFE2), size: 230),
+            child: _SoftGlow(color: Color(0xFFB6B8F2), size: 230),
           ),
         child,
       ],
@@ -138,7 +138,7 @@ class _SoftGlow extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: RadialGradient(
-          colors: [color.withOpacity(.5), color.withOpacity(0)],
+          colors: [color.withOpacity(.24), color.withOpacity(0)],
         ),
       ),
     );
@@ -178,11 +178,11 @@ class _NightScapePainter extends CustomPainter {
       Paint()..color = isDark ? AppColors.nightTop : const Color(0xFF064B3D),
     );
 
-    _drawHills(canvas, size, 0.72, isDark ? 0xFF182A58 : 0xFF266E59);
-    _drawHills(canvas, size, 0.82, isDark ? 0xFF0D1C43 : 0xFF0F4B3C);
+    _drawHills(canvas, size, 0.72, isDark ? 0xFF182A58 : 0xFF4D55A7);
+    _drawHills(canvas, size, 0.82, isDark ? 0xFF0D1C43 : 0xFF2B3275);
 
     final treePaint = Paint()
-      ..color = isDark ? const Color(0xFF081934) : const Color(0xFF06362D);
+      ..color = isDark ? const Color(0xFF081934) : const Color(0xFF151A49);
     for (final x in [size.width * .14, size.width * .78, size.width * .88]) {
       final base = size.height * .88;
       final path = Path()

@@ -27,7 +27,7 @@ class CustomButton extends StatelessWidget {
 
     return SizedBox(
       width: width ?? double.infinity,
-      height: 56,
+      height: 52,
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -38,11 +38,11 @@ class CustomButton extends StatelessWidget {
               ),
             ],
           ),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(26),
           boxShadow: [
             BoxShadow(
-              color: bg.withOpacity(.26),
-              blurRadius: 18,
+              color: bg.withOpacity(.30),
+              blurRadius: 16,
               offset: const Offset(0, 8),
             ),
           ],
@@ -51,7 +51,7 @@ class CustomButton extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: isLoading ? null : onPressed,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(26),
             child: Center(
               child: isLoading
                   ? const SizedBox(

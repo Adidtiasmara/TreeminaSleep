@@ -22,6 +22,8 @@ class AppTheme {
         secondary: AppColors.secondaryLight,
         surface: AppColors.cardLight,
         error: AppColors.badSleepLight,
+        onPrimary: AppColors.inkLight,
+        onSecondary: Colors.white,
       ),
       scaffoldBackgroundColor: AppColors.backgroundLight,
       cardColor: AppColors.cardLight,
@@ -48,7 +50,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryLight,
-          foregroundColor: Colors.white,
+          foregroundColor: AppColors.inkLight,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(16)),
           ),
@@ -105,6 +107,8 @@ class AppTheme {
         secondary: AppColors.secondaryDark,
         surface: AppColors.cardDark,
         error: AppColors.badSleepDark,
+        onPrimary: AppColors.inkDark,
+        onSecondary: Colors.white,
       ),
       scaffoldBackgroundColor: AppColors.backgroundDark,
       cardColor: AppColors.cardDark,
@@ -131,7 +135,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryDark,
-          foregroundColor: AppColors.backgroundDark,
+          foregroundColor: AppColors.inkDark,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(16)),
           ),

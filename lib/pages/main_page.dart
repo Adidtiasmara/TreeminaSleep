@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
+import 'ai_chat_page.dart';
 import 'home_page.dart';
 import 'sleep_plan_page.dart';
 import 'sleep_report_page.dart';
@@ -28,31 +29,32 @@ class _MainPageState extends State<MainPage> {
     final navBg = isDark ? AppColors.cardDark : AppColors.cardLight;
     final selectedColor =
         isDark ? AppColors.primaryDark : AppColors.primaryLight;
-    final unselectedColor =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final unselectedColor = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondaryLight;
 
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: Container(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         decoration: BoxDecoration(
           color: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
         ),
         child: SafeArea(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             decoration: BoxDecoration(
               color: navBg,
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(22),
               border: Border.all(
                 color: isDark
                     ? AppColors.dividerDark
-                    : AppColors.dividerLight.withOpacity(.8),
+                    : Colors.white.withOpacity(.08),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.35 : 0.08),
-                  blurRadius: 24,
+                  color: Colors.black.withOpacity(isDark ? 0.18 : 0.1),
+                  blurRadius: 14,
                   offset: const Offset(0, 8),
                 ),
               ],
@@ -78,6 +80,12 @@ class _MainPageState extends State<MainPage> {
                   unselectedColor: unselectedColor,
                   onTap: () => setState(() => _currentIndex = 1),
                 ),
+                _MinaNavItem(
+                  accentColor: isDark ? AppColors.primaryDark : AppColors.primaryLight,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AiChatPage()),
+                  ),
+                ),
                 _NavItem(
                   icon: Icons.bar_chart_outlined,
                   activeIcon: Icons.bar_chart_rounded,
@@ -99,6 +107,58 @@ class _MainPageState extends State<MainPage> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MinaNavItem extends StatelessWidget {
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  const _MinaNavItem({required this.accentColor, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: 64,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: accentColor,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: accentColor.withOpacity(.20),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.auto_awesome_rounded,
+                color: AppColors.inkDark,
+                size: 20,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Ask Mina',
+              style: TextStyle(
+                color: accentColor,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -130,7 +190,7 @@ class _NavItem extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: 72,
+        width: 58,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -158,7 +218,7 @@ class _NavItem extends StatelessWidget {
               duration: const Duration(milliseconds: 200),
               style: TextStyle(
                 color: isActive ? selectedColor : unselectedColor,
-                fontSize: 11,
+                fontSize: 10,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
               ),
               child: Text(label),

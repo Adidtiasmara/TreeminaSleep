@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -12,14 +14,49 @@ import 'services/storage_service.dart';
 import 'services/supabase_service.dart';
 import 'utils/app_theme.dart';
 
+Future<void> _configureOrientationForDevice() async {
+  final views = WidgetsBinding.instance.platformDispatcher.views;
+  if (views.isEmpty) {
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+    return;
+  }
+
+  final view = views.first;
+  final devicePixelRatio = view.devicePixelRatio;
+  final logicalWidth = view.physicalSize.width / devicePixelRatio;
+  final logicalHeight = view.physicalSize.height / devicePixelRatio;
+
+  if (logicalWidth <= 0 || logicalHeight <= 0) {
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+    return;
+  }
+
+  final shortestSide = math.min(logicalWidth, logicalHeight);
+  final isTablet = shortestSide >= 600;
+
+  await SystemChrome.setPreferredOrientations(
+    isTablet
+        ? const [
+            DeviceOrientation.landscapeLeft,
+            DeviceOrientation.landscapeRight,
+          ]
+        : const [
+            DeviceOrientation.portraitUp,
+            DeviceOrientation.portraitDown,
+          ],
+  );
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Lock portrait orientation
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  await _configureOrientationForDevice();
 
   // Initialize services
   await StorageService.init();
