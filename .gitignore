@@ -71,3 +71,4 @@ GoogleService-Info.plist
 
 # Local generated files
 local.properties
+/supabase/.temp/
