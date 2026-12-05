@@ -12,6 +12,7 @@ import '../utils/app_colors.dart';
 import '../utils/sleep_calculator.dart';
 import '../widgets/theme_selector.dart';
 import '../widgets/sleep_visuals.dart';
+import '../widgets/age_dialog.dart';
 import 'about_app_page.dart';
 import 'login_page.dart';
 
@@ -55,50 +56,16 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _editAge() async {
     final profileProvider = context.read<ProfileProvider>();
-    final controller = TextEditingController(
-      text: profileProvider.age?.toString() ?? '',
-    );
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final age = await showDialog<int>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? AppColors.cardDark : AppColors.cardLight,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text(
-          'Usia Pengguna',
-          style: TextStyle(
-            color: isDark ? AppColors.textDark : AppColors.textLight,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Masukkan usia',
-            suffixText: 'tahun',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () {
-              final value = int.tryParse(controller.text.trim());
-              if (value == null || value < 0 || value > 120) return;
-              Navigator.of(ctx).pop(value);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
+      builder: (_) => AgeDialog(
+        initialAge: profileProvider.age,
+        isDark: isDark,
       ),
     );
-    controller.dispose();
 
-    if (age == null) return;
+    if (!mounted || age == null) return;
     await profileProvider.updateAge(age);
   }
 

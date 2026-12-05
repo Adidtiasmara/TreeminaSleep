@@ -8,6 +8,7 @@ import '../utils/app_colors.dart';
 import '../utils/sleep_calculator.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/sleep_visuals.dart';
+import '../widgets/age_dialog.dart';
 
 class SleepPlanPage extends StatefulWidget {
   const SleepPlanPage({super.key});
@@ -48,95 +49,19 @@ class _SleepPlanPageState extends State<SleepPlanPage> {
     return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _pickSleepTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _sleepTime,
-      builder: (ctx, child) => _buildTimePickerTheme(ctx, child),
-    );
-    if (picked != null)
-      setState(() {
-        _sleepTime = picked;
-        _saved = false;
-      });
-  }
-
-  Future<void> _pickWakeTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _wakeTime,
-      builder: (ctx, child) => _buildTimePickerTheme(ctx, child),
-    );
-    if (picked != null)
-      setState(() {
-        _wakeTime = picked;
-        _saved = false;
-      });
-  }
-
-  Widget _buildTimePickerTheme(BuildContext ctx, Widget? child) {
-    final isDark = Theme.of(ctx).brightness == Brightness.dark;
-    final primary = isDark ? AppColors.primaryDark : AppColors.primaryLight;
-    return Theme(
-      data: Theme.of(ctx).copyWith(
-        colorScheme: isDark
-            ? ColorScheme.dark(primary: primary, onSurface: AppColors.textDark)
-            : ColorScheme.light(
-                primary: primary,
-                onSurface: AppColors.textLight,
-              ),
-      ),
-      child: child!,
-    );
-  }
-
   Future<void> _editAge() async {
     final profileProvider = context.read<ProfileProvider>();
-    final controller = TextEditingController(
-      text: profileProvider.age?.toString() ?? '',
-    );
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final pickedAge = await showDialog<int>(
+    final age = await showDialog<int>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? AppColors.cardDark : AppColors.cardLight,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text(
-          'Masukkan Usia',
-          style: TextStyle(
-            color: isDark ? AppColors.textDark : AppColors.textLight,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Usia',
-            suffixText: 'tahun',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () {
-              final value = int.tryParse(controller.text.trim());
-              if (value == null || value < 0 || value > 120) return;
-              Navigator.of(ctx).pop(value);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
+      builder: (_) => AgeDialog(
+        initialAge: profileProvider.age,
+        isDark: isDark,
       ),
     );
-    controller.dispose();
 
-    if (pickedAge == null) return;
-    await profileProvider.updateAge(pickedAge);
+    if (!mounted || age == null) return;
+    await profileProvider.updateAge(age);
   }
 
   Future<void> _saveSchedule() async {
@@ -326,7 +251,10 @@ class _SleepPlanPageState extends State<SleepPlanPage> {
                   label: 'Jam Target Tidur',
                   time: _sleepTime,
                   isDark: isDark,
-                  onTap: _pickSleepTime,
+                  onChanged: (time) => setState(() {
+                    _sleepTime = time;
+                    _saved = false;
+                  }),
                   primaryColor: primaryColor,
                   textColor: textColor,
                   secondaryColor: secondaryColor,
@@ -338,7 +266,10 @@ class _SleepPlanPageState extends State<SleepPlanPage> {
                   label: 'Jam Target Bangun',
                   time: _wakeTime,
                   isDark: isDark,
-                  onTap: _pickWakeTime,
+                  onChanged: (time) => setState(() {
+                    _wakeTime = time;
+                    _saved = false;
+                  }),
                   primaryColor: primaryColor,
                   textColor: textColor,
                   secondaryColor: secondaryColor,
@@ -749,7 +680,7 @@ class _WheelTimeCard extends StatelessWidget {
   final String label;
   final TimeOfDay time;
   final bool isDark;
-  final VoidCallback onTap;
+  final ValueChanged<TimeOfDay> onChanged;
   final Color primaryColor;
   final Color textColor;
   final Color secondaryColor;
@@ -760,7 +691,7 @@ class _WheelTimeCard extends StatelessWidget {
     required this.label,
     required this.time,
     required this.isDark,
-    required this.onTap,
+    required this.onChanged,
     required this.primaryColor,
     required this.textColor,
     required this.secondaryColor,
@@ -772,85 +703,88 @@ class _WheelTimeCard extends StatelessWidget {
     final hour = time.hour;
     final minute = time.minute;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-        decoration: BoxDecoration(
-          color: cardColor.withOpacity(isDark ? .9 : 1),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.22 : 0.04),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      decoration: BoxDecoration(
+        color: cardColor.withOpacity(isDark ? .9 : 1),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.22 : 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: iconColor, size: 22),
+              const SizedBox(width: 10),
+              Text(
+                label,
+                style: TextStyle(
+                  color: textColor,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            height: 116,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withOpacity(.03)
+                  : AppColors.surfaceLight.withOpacity(.55),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, color: iconColor, size: 22),
-                const SizedBox(width: 10),
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: textColor,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
+                _NumberWheel(
+                  value: hour,
+                  min: 0,
+                  max: 23,
+                  primaryColor: primaryColor,
+                  textColor: textColor,
+                  secondaryColor: secondaryColor,
+                  onChanged: (value) => onChanged(
+                    TimeOfDay(hour: value, minute: minute),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Text(
+                    ':',
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                _NumberWheel(
+                  value: minute,
+                  min: 0,
+                  max: 59,
+                  primaryColor: primaryColor,
+                  textColor: textColor,
+                  secondaryColor: secondaryColor,
+                  onChanged: (value) => onChanged(
+                    TimeOfDay(hour: hour, minute: value),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Container(
-              height: 116,
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withOpacity(.03)
-                    : AppColors.surfaceLight.withOpacity(.55),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _NumberWheel(
-                    value: hour,
-                    min: 0,
-                    max: 23,
-                    primaryColor: primaryColor,
-                    textColor: textColor,
-                    secondaryColor: secondaryColor,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: Text(
-                      ':',
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  _NumberWheel(
-                    value: minute,
-                    min: 0,
-                    max: 59,
-                    primaryColor: primaryColor,
-                    textColor: textColor,
-                    secondaryColor: secondaryColor,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -950,13 +884,14 @@ class _AgeRecommendationCard extends StatelessWidget {
   }
 }
 
-class _NumberWheel extends StatelessWidget {
+class _NumberWheel extends StatefulWidget {
   final int value;
   final int min;
   final int max;
   final Color primaryColor;
   final Color textColor;
   final Color secondaryColor;
+  final ValueChanged<int> onChanged;
 
   const _NumberWheel({
     required this.value,
@@ -965,45 +900,78 @@ class _NumberWheel extends StatelessWidget {
     required this.primaryColor,
     required this.textColor,
     required this.secondaryColor,
+    required this.onChanged,
   });
 
-  String _fmt(int v) => v.toString().padLeft(2, '0');
+  @override
+  State<_NumberWheel> createState() => _NumberWheelState();
+}
 
-  int _wrap(int v) {
-    if (v < min) return max + 1 + v;
-    if (v > max) return min + v - max - 1;
-    return v;
+class _NumberWheelState extends State<_NumberWheel> {
+  late final FixedExtentScrollController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = FixedExtentScrollController(
+      initialItem: widget.value - widget.min,
+    );
   }
 
   @override
-  Widget build(BuildContext context) {
-    final values = [-2, -1, 0, 1, 2].map((offset) => _wrap(value + offset));
+  void didUpdateWidget(covariant _NumberWheel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value && _controller.hasClients) {
+      _controller.animateToItem(
+        widget.value - widget.min,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+      );
+    }
+  }
 
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String _format(int value) => value.toString().padLeft(2, '0');
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.max - widget.min + 1;
     return SizedBox(
-      width: 74,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: values.map((item) {
-          final selected = item == value;
-          return Container(
-            height: selected ? 30 : 20,
-            alignment: Alignment.center,
-            decoration: selected
-                ? BoxDecoration(
-                    color: primaryColor.withOpacity(.08),
-                    borderRadius: BorderRadius.circular(8),
-                  )
-                : null,
-            child: Text(
-              _fmt(item),
-              style: TextStyle(
-                color: selected ? textColor : secondaryColor.withOpacity(.68),
-                fontSize: selected ? 22 : 16,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+      width: 78,
+      height: 112,
+      child: ListWheelScrollView.useDelegate(
+        controller: _controller,
+        itemExtent: 34,
+        diameterRatio: 1.35,
+        perspective: .002,
+        physics: const FixedExtentScrollPhysics(),
+        onSelectedItemChanged: (index) =>
+            widget.onChanged(widget.min + index),
+        childDelegate: ListWheelChildBuilderDelegate(
+          childCount: count,
+          builder: (context, index) {
+            final value = widget.min + index;
+            final selected = value == widget.value;
+            return Center(
+              child: AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 120),
+                style: TextStyle(
+                  color: selected
+                      ? widget.textColor
+                      : widget.secondaryColor.withOpacity(.55),
+                  fontSize: selected ? 24 : 16,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                ),
+                child: Text(_format(value)),
               ),
-            ),
-          );
-        }).toList(),
+            );
+          },
+        ),
       ),
     );
   }
