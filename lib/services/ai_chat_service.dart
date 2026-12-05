@@ -22,6 +22,7 @@ class AiChatReply {
 /// aplikasi; semua pemanggilan model lewat Supabase dengan sesi user aktif.
 class AiChatService {
   static const String _functionName = 'ai-chat';
+  static const int _maxHistoryTurns = 12;
 
   /// Sisa kuota dan limit harian dari server (untuk indikator di UI).
   static Future<({int remaining, int limit})> fetchQuota() async {
@@ -47,9 +48,10 @@ class AiChatService {
   static Future<AiChatReply> sendMessage(
     List<({bool isUser, String text})> history,
   ) async {
-    // Batasi konteks ke 20 giliran terakhir agar request tetap ringan.
-    final trimmed = history.length > 20
-        ? history.sublist(history.length - 20)
+    // Kirim 12 giliran terakhir (sekitar 6 pertukaran) agar konteks tetap cukup
+    // tanpa membebani token pada setiap request.
+    final trimmed = history.length > _maxHistoryTurns
+        ? history.sublist(history.length - _maxHistoryTurns)
         : history;
 
     try {
@@ -83,6 +85,45 @@ class AiChatService {
         );
       }
       throw AiChatException(_messageFor(error));
+    }
+  }
+
+  /// Ambil riwayat chat milik user yang sedang login.
+  static Future<List<({bool isUser, String text})>> fetchHistory() async {
+    try {
+      final rows = await Supabase.instance.client
+          .from('chat_messages')
+          .select('role, text')
+          .order('created_at', ascending: true)
+          .order('id', ascending: true)
+          .limit(200);
+      return rows
+          .map<({bool isUser, String text})>((row) {
+            final data = Map<String, dynamic>.from(row);
+            return (
+              isUser: data['role'] == 'user',
+              text: data['text'] as String,
+            );
+          })
+          .toList();
+    } on PostgrestException catch (_) {
+      throw const AiChatException('Riwayat chat tidak bisa dimuat.');
+    }
+  }
+
+  /// Hapus semua riwayat chat milik user yang sedang login.
+  static Future<void> deleteHistory() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      throw const AiChatException('Sesi berakhir. Silakan login ulang.');
+    }
+    try {
+      await Supabase.instance.client
+          .from('chat_messages')
+          .delete()
+          .eq('user_id', user.id);
+    } on PostgrestException catch (_) {
+      throw const AiChatException('Riwayat chat tidak bisa dihapus.');
     }
   }
 

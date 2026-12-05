@@ -257,3 +257,32 @@ create policy "Users can read own chat usage"
 on public.chat_usage
 for select
 using (auth.uid() = user_id);
+
+-- ── AI chat history ─────────────────────────────────────────────────────────
+-- Messages are persisted per authenticated user. The Edge Function writes
+-- exchanges with the service-role client; users can read and delete their own
+-- history through RLS.
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null check (role in ('user', 'assistant')),
+  text text not null check (char_length(text) between 1 and 800),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists chat_messages_user_created_idx
+on public.chat_messages (user_id, created_at asc, id asc);
+
+alter table public.chat_messages enable row level security;
+
+drop policy if exists "Users can read own chat messages" on public.chat_messages;
+create policy "Users can read own chat messages"
+on public.chat_messages
+for select
+using (auth.uid() = user_id);
+
+drop policy if exists "Users can delete own chat messages" on public.chat_messages;
+create policy "Users can delete own chat messages"
+on public.chat_messages
+for delete
+using (auth.uid() = user_id);

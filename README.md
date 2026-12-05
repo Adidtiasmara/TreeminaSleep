@@ -92,7 +92,21 @@ riwayat tidur.
 3. Aktifkan **Email Auth** pada menu *Authentication → Providers*.
 4. Ambil URL project dan *publishable key* dari *Settings → API*.
 
-### Jalankan Aplikasi
+### Konfigurasi Chatbot Groq
+
+Chatbot memanggil Groq melalui Supabase Edge Function. API key Groq tidak pernah dimasukkan ke aplikasi Flutter.
+
+```bash
+supabase secrets set GROQ_API_KEY=<groq-api-key>
+supabase secrets set GROQ_MODEL=openai/gpt-oss-20b
+supabase secrets set DAILY_MESSAGE_LIMIT=30
+supabase functions deploy ai-chat
+```
+
+Model default adalah `openai/gpt-oss-20b`. Model ini dipilih karena lebih ringan untuk chatbot daripada varian 120B. Ubah `GROQ_MODEL` hanya dengan model yang tersedia di [daftar model Groq](https://console.groq.com/docs/models). Chatbot tetap dibatasi pada topik tidur dan fitur Treemina Sleep.
+
+Untuk project Supabase yang sudah dibuat sebelumnya, jalankan bagian **AI chat history** dari [`supabase_schema.sql`](supabase_schema.sql) melalui SQL Editor agar tabel `chat_messages` dan policy RLS dibuat.
+
 
 ```bash
 git clone https://github.com/Adidtiasmara/TreeminaSleep.git

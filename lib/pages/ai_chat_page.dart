@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/chat_provider.dart';
+import '../services/ai_chat_service.dart';
 import '../utils/app_colors.dart';
-import '../widgets/sleep_visuals.dart';
 
 class AiChatPage extends StatelessWidget {
   const AiChatPage({super.key});
@@ -10,7 +10,7 @@ class AiChatPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => ChatProvider()..loadQuota(),
+      create: (_) => ChatProvider()..initialize(),
       child: const _AiChatView(),
     );
   }
@@ -52,20 +52,58 @@ class _AiChatViewState extends State<_AiChatView> {
     _scrollToBottom();
   }
 
+  Future<void> _deleteHistory(ChatProvider provider) async {
+    if (provider.messages.isEmpty || provider.isSending) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus riwayat chat?'),
+        content: const Text(
+          'Semua percakapan dengan Asisten Tidur akan dihapus dan tidak dapat dipulihkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await provider.deleteHistory();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Riwayat chat berhasil dihapus.')),
+      );
+    } on AiChatException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor =
-        isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
-    final primaryColor =
-        isDark ? AppColors.primaryDark : AppColors.primaryLight;
+    const isDark = true;
+    final bgColor = AppColors.backgroundDark;
+    final primaryColor = AppColors.primaryDark;
 
     return Scaffold(
       backgroundColor: bgColor,
       body: SafeArea(
         child: Column(
           children: [
-            _Header(isDark: isDark),
+            _Header(
+              isDark: isDark,
+              onDelete: () => _deleteHistory(context.read<ChatProvider>()),
+            ),
             Expanded(
               child: Consumer<ChatProvider>(
                 builder: (context, provider, _) {
@@ -76,13 +114,16 @@ class _AiChatViewState extends State<_AiChatView> {
                   return Column(
                     children: [
                       Expanded(
-                        child: provider.messages.isEmpty
-                            ? _EmptyState(
-                                isDark: isDark,
-                                primaryColor: primaryColor,
-                                onPromptTap: (prompt) => _send(provider, prompt),
-                              )
-                            : _MessageList(isDark: isDark),
+                        child: provider.isLoadingHistory
+                            ? const Center(child: CircularProgressIndicator())
+                            : provider.messages.isEmpty
+                                ? _EmptyState(
+                                    isDark: isDark,
+                                    primaryColor: primaryColor,
+                                    onPromptTap: (prompt) =>
+                                        _send(provider, prompt),
+                                  )
+                                : _MessageList(isDark: isDark),
                       ),
                       _QuotaBar(isDark: isDark),
                       _InputBar(
@@ -106,70 +147,77 @@ class _AiChatViewState extends State<_AiChatView> {
 
 class _Header extends StatelessWidget {
   final bool isDark;
+  final VoidCallback onDelete;
 
-  const _Header({required this.isDark});
+  const _Header({required this.isDark, required this.onDelete});
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
-      child: SizedBox(
-        height: 96,
-        width: double.infinity,
-        child: NightScape(
-          isDark: isDark,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Asisten Tidur',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Rekomendasi personal dari data tidurmu',
-                              style: TextStyle(
-                                color: Colors.white.withOpacity(.82),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        Icons.smart_toy_outlined,
-                        color: Colors.white.withOpacity(.9),
-                        size: 30,
-                      ),
-                    ],
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 14, 12, 16),
+      decoration: const BoxDecoration(
+        color: AppColors.inkDark,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: Colors.white,
+              size: 19,
+            ),
+          ),
+          const SizedBox(width: 2),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Talk to Mina AI',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 3),
+                Text(
+                  'Teman tidur untuk rutinitas yang lebih baik.',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(.64),
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.primaryDark.withOpacity(.18),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              'Mina AI',
+              style: TextStyle(
+                color: AppColors.primaryDark,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: onDelete,
+            tooltip: 'Hapus riwayat chat',
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              color: Colors.white.withOpacity(.78),
+              size: 22,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -190,60 +238,92 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = isDark ? AppColors.textDark : AppColors.textLight;
-    final secondaryColor =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final secondaryColor = AppColors.textSecondaryDark;
 
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.cardDark,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.dividerDark),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: primaryColor.withOpacity(.18),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.nights_stay_outlined,
+                  color: primaryColor,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Mina · Sleep Companion',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Teman singkat untuk tidur dan rutinitas malam.',
+                      style: TextStyle(color: Colors.white60, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 26),
+        const Text(
+          'Hi, I\'m Mina.',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 7),
+        Text(
+          'Ceritakan tentang tidurmu. Aku bisa membantu membuat rutinitas, membaca pola, dan memberi saran yang sederhana.',
+          style: TextStyle(
+            color: secondaryColor,
+            fontSize: 13,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 22),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                color: primaryColor.withOpacity(.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.smart_toy_outlined, color: primaryColor, size: 34),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Halo, ada yang bisa kubantu?',
-              style: TextStyle(
-                color: textColor,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Aku membaca riwayat tidurmu untuk memberi\nrekomendasi yang pas untukmu.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: secondaryColor, fontSize: 13, height: 1.4),
-            ),
-            const SizedBox(height: 24),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                for (final prompt in _quickPromptsList)
-                  _PromptChip(label: prompt, onTap: () => onPromptTap(prompt)),
-              ],
-            ),
+            for (final prompt in _quickPromptsList)
+              _PromptChip(label: prompt, onTap: () => onPromptTap(prompt)),
           ],
         ),
-      ),
+      ],
     );
   }
 
   static const List<String> _quickPromptsList = [
-    'Analisis tidurku minggu ini',
-    'Kenapa aku sulit tidur?',
-    'Buatkan rutinitas malam',
+    'Aku sulit tidur',
+    'Analisis pola tidurku',
+    'Buat rutinitas malam',
     'Apa itu siklus tidur?',
   ];
 }
@@ -256,9 +336,7 @@ class _PromptChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor =
-        isDark ? AppColors.primaryDark : AppColors.primaryLight;
+    const primaryColor = AppColors.primaryDark;
 
     return Material(
       color: primaryColor.withOpacity(.10),
@@ -364,24 +442,20 @@ class _TypingBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.cardDark : AppColors.cardLight,
+          color: AppColors.cardDark,
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(16),
             topRight: Radius.circular(16),
             bottomRight: Radius.circular(16),
             bottomLeft: Radius.circular(5),
           ),
-          border: Border.all(
-            color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
-          ),
+          border: Border.all(color: AppColors.dividerDark),
         ),
         child: const SizedBox(
           width: 34,
@@ -415,8 +489,7 @@ class _TypingDotsState extends State<_TypingDots>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    const color = AppColors.textSecondaryDark;
 
     return AnimatedBuilder(
       animation: _ctrl,
