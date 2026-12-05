@@ -172,7 +172,7 @@ class _RegisterPageState extends State<RegisterPage> {
                                   ),
                                   clipBehavior: Clip.antiAlias,
                                   child: Image.asset(
-                                    'assets/images/app-icon.png',
+                                    'assets/images/Logo-New.jpeg',
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) => Icon(
                                       Icons.eco_rounded,
