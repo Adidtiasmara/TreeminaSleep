@@ -74,6 +74,10 @@ class SleepProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> reloadFromCurrentUser() async {
+    await _load();
+  }
+
   Future<void> updateSchedule(SleepSchedule schedule) async {
     _schedule = schedule;
     if (SupabaseService.isConfigured && SupabaseService.isLoggedIn) {

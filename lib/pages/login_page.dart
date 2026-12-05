@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../providers/profile_provider.dart';
+import '../providers/sleep_provider.dart';
 import '../services/supabase_service.dart';
 import '../utils/app_colors.dart';
 import '../widgets/custom_button.dart';
@@ -18,6 +19,9 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  static const _demoEmail = 'demo@treeminasleep.local';
+  static const _demoPassword = 'MinaDemo2026!';
+
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
@@ -30,6 +34,18 @@ class _LoginPageState extends State<LoginPage> {
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _completeLogin() async {
+    if (!mounted) return;
+    await context.read<ProfileProvider>().loadAge();
+    if (!mounted) return;
+    await context.read<SleepProvider>().reloadFromCurrentUser();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const MainPage()),
+      (_) => false,
+    );
   }
 
   Future<void> _login() async {
@@ -68,12 +84,46 @@ class _LoginPageState extends State<LoginPage> {
     }
 
     if (!mounted) return;
-    await context.read<ProfileProvider>().loadAge();
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const MainPage()),
-      (_) => false,
-    );
+    await _completeLogin();
+  }
+
+  Future<void> _loginAsDemo() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    if (!SupabaseService.isConfigured) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Konfigurasi Supabase belum tersedia.';
+      });
+      return;
+    }
+
+    try {
+      await SupabaseService.login(
+        email: _demoEmail,
+        password: _demoPassword,
+      );
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage =
+            'Akun demo belum tersedia atau password-nya tidak cocok. ${error.message}';
+      });
+      return;
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Login demo gagal. Periksa koneksi dan coba lagi.';
+      });
+      return;
+    }
+
+    await _completeLogin();
   }
 
   @override
@@ -123,7 +173,7 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: Image.asset(
-                              'assets/images/app-icon.png',
+                              'assets/images/Logo-New.jpeg',
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => Icon(
                                 Icons.eco_outlined,
@@ -289,6 +339,25 @@ class _LoginPageState extends State<LoginPage> {
                         label: 'Login',
                         onPressed: _login,
                         isLoading: _isLoading,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _isLoading ? null : _loginAsDemo,
+                        icon: Icon(Icons.visibility_outlined, color: primaryColor),
+                        label: Text(
+                          'Masuk sebagai Demo Mina',
+                          style: TextStyle(
+                            color: primaryColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                          side: BorderSide(color: primaryColor.withOpacity(.5)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 20),
                       Row(
